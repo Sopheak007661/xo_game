@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Tic Tac Toe - 20x20</title>
+    <style>
+        :root {
+            --cell-size: 40px;
+            --grid-size: 20;
+            --primary-color: #191913;
+            --o-color: #e91e63;
+            --x-color: #2196f3;
+        }
+
+        body {
+            background-color: #f0faff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .status-panel {
+            margin-bottom: 20px;
+            padding: 15px 30px;
+            background: white;
+            border-radius: 50px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .turn-indicator span {
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        .active-o { background: var(--o-color); color: white; }
+        .active-x { background: var(--x-color); color: white; }
+
+        /* Board Container for Scrolling */
+        .board-wrapper {
+            max-width: 95vw;
+            max-height: 70vh;
+            overflow: auto;
+            border: 5px solid #333;
+            border-radius: 10px;
+            background: #333;
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--grid-size), var(--cell-size));
+            grid-template-rows: repeat(var(--grid-size), var(--cell-size));
+            gap: 2px;
+            background-color: #333;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: white;
+            border: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            border: 1px solid rgb(47, 98, 127);
+            text-shadow: #333;
+            box-shadow: 2px 2px 2px 10px rgba(0,0,0,0.1);
+            transition: background 0.2s;
+        }
+
+        .cell:hover:not(:disabled) {
+            background-color: #e3f2fd;
+        }
+
+        .cell.O { color: var(--o-color); }
+        .cell.X { color: var(--x-color); }
+
+        .controls {
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            opacity: 0.8;
+            transform: translateY(-2px);
+        }
+
+        /* Modal Overlay */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            color: white;
+        }
+
+        .overlay h2 { font-size: 3rem; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <h1>Grand Tic Tac Toe (20x20)</h1>
+
+    <div class="status-panel">
+        <div id="turn-display" class="turn-indicator">Turn: <span class="active-o">Player O</span></div>
+        <div class="score">O: <span id="scoreO">0</span> | X: <span id="scoreX">0</span></div>
+    </div>
+
+    <div class="board-wrapper">
+        <div class="game-grid" id="grid"></div>
+    </div>
+
+    <div class="controls">
+        <button onclick="resetGame()">Reset Board</button>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <h2 id="win-msg">Winner!</h2>
+        <button onclick="resetGame()">Play Again</button>
+    </div>
+
+    <script>
+        const gridSize = 20;
+        const winCondition = 5; // 5 in a row to win
+        let turnO = true;
+        let board = [];
+        let score = { O: 0, X: 0 };
+
+        const gridElement = document.getElementById('grid');
+        const turnDisplay = document.getElementById('turn-display');
+        const overlay = document.getElementById('overlay');
+        const winMsg = document.getElementById('win-msg');
+
+        // Initialize Board
+        function initBoard() {
+            gridElement.innerHTML = '';
+            board = Array(gridSize).fill(null).map(() => Array(gridSize).fill(""));
+            
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    const cell = document.createElement('button');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleMove(r, c, cell));
+                    gridElement.appendChild(cell);
+                }
+            }
+        }
+
+        function handleMove(r, c, cell) {
+            if (board[r][c] !== "") return;
+
+            const currentPlayer = turnO ? "O" : "X";
+            board[r][c] = currentPlayer;
+            cell.innerText = currentPlayer;
+            cell.classList.add(currentPlayer);
+            cell.disabled = true;
+
+            if (checkWin(r, c, currentPlayer)) {
+                endGame(currentPlayer);
+            } else if (board.flat().every(cell => cell !== "")) {
+                endGame("Draw");
+            } else {
+                turnO = !turnO;
+                updateTurnIndicator();
+            }
+        }
+
+        function updateTurnIndicator() {
+            const span = turnDisplay.querySelector('span');
+            span.innerText = turnO ? "Player O" : "Player X";
+            span.className = turnO ? "active-o" : "active-x";
+        }
+
+        function checkWin(r, c, p) {
+            const directions = [
+                [[0, 1], [0, -1]], // Horizontal
+                [[1, 0], [-1, 0]], // Vertical
+                [[1, 1], [-1, -1]], // Diagonal \
+                [[1, -1], [-1, 1]]  // Diagonal /
+            ];
+
+            return directions.some(dir => {
+                let count = 1;
+                dir.forEach(([dr, dc]) => {
+                    let nr = r + dr;
+                    let nc = c + dc;
+                    while (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize && board[nr][nc] === p) {
+                        count++;
+                        nr += dr;
+                        nc += dc;
+                    }
+                });
+                return count >= winCondition;
+            });
+        }
+
+        function endGame(result) {
+            if (result === "Draw") {
+                winMsg.innerText = "It's a Draw!";
+            } else {
+                winMsg.innerText = `🎉 Player ${result} Wins! 🎉`;
+                score[result]++;
+                document.getElementById(`score${result}`).innerText = score[result];
+            }
+            overlay.style.display = 'flex';
+        }
+
+        function resetGame() {
+            overlay.style.display = 'none';
+            turnO = true;
+            updateTurnIndicator();
+            initBoard();
+        }
+
+        // Start
+        initBoard();
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- <html>
+<head>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: lightcyan;
+            text-align: center;
+        }
+        .container {
+            height: 70vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .game {
+            height: 60vmin;
+            width: 60vmin;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5vmin;
+            justify-content: center;
+        }
+        .box {
+            height: 18vmin;
+            width: 18vmin;
+            border-radius: 1rem;
+            border: none;
+            box-shadow: 0 0 1rem rgba(0,0,0,0.3);
+            font-size: 8vmin;
+            color: red;
+            background-color: yellow;
+        }
+        #reset {
+            padding: 1rem;
+            font-size: 1.25rem;
+            background: #191913;
+            color: white;
+            border-radius: 1rem;
+            border: none;
+        }
+        .box:hover {
+            background-color: chocolate;
+        }
+        #new-btn {
+            padding: 1rem;
+            font-size: 1.25rem;
+            background: #191913;
+            color: white;
+            border-radius: 1rem;
+            border: none;
+        }
+        #msg {
+            font-size: 8vmin;
+        }
+        .msg-container {
+            height: 30vmin;
+        }
+        .hide {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="msg-container hide">
+        <p id="msg">Winner</p>
+        <button id="new-btn">New Game</button>
+    </div>
+    <main>
+        <h1>Tic Tac Toe</h1>
+        <div class="container">
+            <div class="game">
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+                <button class="box"></button>
+            </div>
+        </div>
+        <button id="reset">Reset Game</button>
+    </main>
+    <script>
+        let boxes = [...document.querySelectorAll('.box')];
+        let resetBtn = document.querySelector('#reset');
+        let turnO = true; // Player O starts
+        let newGameBtn = document.querySelector('#new-btn');
+        let msgContainer = document.querySelector('.msg-container');
+        let msg = document.querySelector('#msg');
+
+        const winPatterns = [
+            [0, 1, 2],
+            [0, 3, 6],
+            [0, 4, 8],
+            [1, 4, 7],
+            [2, 5, 8],
+            [2, 4, 6],
+            [3, 4, 5],
+            [6, 7, 8]
+        ];
+
+        boxes.forEach((box) => {
+            box.addEventListener('click', function () {
+                if (turnO) {
+                    box.innerText = 'O';
+                    box.style.color = 'green';
+                    turnO = false;
+                    box.disabled = true;
+                    checkWinner();
+                } else {
+                    box.innerText = 'X';
+                    box.style.color = 'black';
+                    turnO = true;
+                    box.disabled = true;
+                    checkWinner();
+                }
+            });
+        });
+
+        const enableBoxes = () => {
+            for (let box of boxes) {
+                box.disabled = false;
+                box.innerText = "";
+            }
+        };
+
+        const disableBoxes = () => {
+            for (let box of boxes) {
+                box.disabled = true;
+            }
+        };
+
+        const showWinner = (winner) => {
+            msg.innerText = `Congratulations, Winner is ${winner}`;
+            msgContainer.classList.remove('hide');
+            disableBoxes();
+        };
+
+        const checkWinner = () => {
+            let hasWin = false;
+            for (let pattern of winPatterns) {
+                let pos1Val = boxes[pattern[0]].innerText;
+                let pos2Val = boxes[pattern[1]].innerText;
+                let pos3Val = boxes[pattern[2]].innerText;
+
+                if (pos1Val !== "" && pos2Val!=="" && pos3Val!=="" && 
+                    pos1Val === pos2Val && pos2Val === pos3Val) {
+                    showWinner(pos1Val);
+                    hasWin = true;
+                    return;
+                }
+            }
+
+            if (!hasWin) {
+                const allBoxes = [...boxes].every((box) => box.innerText !== "");
+                if (allBoxes) {
+                    msgContainer.classList.remove('hide');
+                    msg.innerText = 'Match Drawn';
+                }
+            }
+        };
+
+        const resetGame = () => {
+            turnO = true;
+            enableBoxes();
+            msgContainer.classList.add('hide');
+        };
+
+        newGameBtn.addEventListener('click', resetGame);
+        resetBtn.addEventListener('click', resetGame);
+    </script>
+</body>
+</html> -->
